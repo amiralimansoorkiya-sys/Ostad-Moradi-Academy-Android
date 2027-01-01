@@ -11,123 +11,80 @@ import android.view.View
 import android.widget.*
 
 class MainActivity : Activity() {
-    private val navy = Color.rgb(16, 42, 86)
-    private val gold = Color.rgb(215, 185, 90)
-    private val ink = Color.rgb(31, 42, 58)
-    private val bg = Color.rgb(245, 247, 251)
-    private lateinit var root: LinearLayout
-    private lateinit var body: LinearLayout
-    private var tab = "خانه"
-    private val prefs by lazy { getSharedPreferences("academy_content", MODE_PRIVATE) }
-    private val terms = mutableListOf<String>()
-    private val words = mutableListOf<String>()
-    private val lessons = mutableListOf<String>()
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        loadContent()
-        showApp()
+    private val navy=Color.rgb(16,42,86); private val gold=Color.rgb(215,185,90)
+    private val ink=Color.rgb(31,42,58); private val bg=Color.rgb(245,247,251)
+    private lateinit var body:LinearLayout
+    private var tab="خانه"
+    private val prefs by lazy { getSharedPreferences("academy_content",MODE_PRIVATE) }
+    private val terms=mutableListOf<String>(); private val lessons=mutableListOf<String>()
+    private val words=mutableListOf<String>(); private val questions=mutableListOf<String>()
+    private val materials=mutableListOf<String>()
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);load();build()}
+    private fun load(){
+        terms.addAll(prefs.getStringSet("terms",setOf("ترم مقدماتی","ترم پایه","ترم متوسط"))?:emptySet())
+        lessons.addAll(prefs.getStringSet("lessons",setOf("الفبا و تلفظ","معرفی خود","افعال to be"))?:emptySet())
+        words.addAll(prefs.getStringSet("words",setOf("Hello | سلام | هِلو","Thank you | متشکرم | ثَنک یو","Welcome | خوش آمدید | وِلکَم"))?:emptySet())
+        questions.addAll(prefs.getStringSet("questions",setOf("معنی Apple چیست؟ | سیب | پرتقال | موز | کتاب | 1","گزینه درست را انتخاب کنید: I ___ a student. | am | is | are | be | 1"))?:emptySet())
+        materials.addAll(prefs.getStringSet("materials",emptySet())?:emptySet())
     }
-
-    private fun loadContent() {
-        terms.addAll(prefs.getStringSet("terms", setOf("ترم مقدماتی", "ترم پایه", "ترم متوسط")) ?: emptySet())
-        words.addAll(prefs.getStringSet("words", setOf("Hello — سلام", "Thank you — متشکرم", "Welcome — خوش آمدید")) ?: emptySet())
-        lessons.addAll(prefs.getStringSet("lessons", setOf("الفبا و تلفظ", "معرفی خود", "افعال to be")) ?: emptySet())
+    private fun save(){prefs.edit().putStringSet("terms",terms.toSet()).putStringSet("lessons",lessons.toSet()).putStringSet("words",words.toSet()).putStringSet("questions",questions.toSet()).putStringSet("materials",materials.toSet()).apply()}
+    private fun build(){
+        val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(bg);layoutDirection=View.LAYOUT_DIRECTION_RTL}
+        val scroll=ScrollView(this);body=LinearLayout(this).apply{orientation=1;setPadding(18,18,18,24)}
+        scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        val nav=LinearLayout(this).apply{setBackgroundColor(Color.WHITE);gravity=Gravity.CENTER;setPadding(2,6,2,6)}
+        listOf("خانه","ترم‌ها","لغات","آزمون","مدیریت").forEach{n->nav.addView(Button(this).apply{text=n;textSize=11f;isAllCaps=false;setTextColor(if(tab==n)navy else Color.DKGRAY);setOnClickListener{tab=n;render()}},LinearLayout.LayoutParams(0,-2,1f))}
+        root.addView(nav);setContentView(root);render()
     }
-
-    private fun saveContent() {
-        prefs.edit().putStringSet("terms", terms.toSet()).putStringSet("words", words.toSet())
-            .putStringSet("lessons", lessons.toSet()).apply()
+    private fun render(){body.removeAllViews();when(tab){
+        "ترم‌ها"->{heading("ترم‌ها و دوره‌ها","ساختار آموزش زبان انگلیسی");manage(terms,"ترم")}
+        "لغات"->{heading("بانک واژگان","هر مورد را به شکل English | معنی فارسی | تلفظ وارد کنید");manage(words,"لغت")}
+        "آزمون"->quiz()
+        "مدیریت"->admin()
+        else->home()
+    }}
+    private fun home(){
+        val hero=LinearLayout(this).apply{orientation=1;setPadding(22,25,22,25);background=rounded(navy,24)}
+        label(hero,"OSTAD MORADI ACADEMY",12,gold,true);label(hero,"آموزش حرفه‌ای زبان انگلیسی",23,Color.WHITE,true);label(hero,"از اولین کلمه تا مکالمه روان",14,Color.WHITE,false);body.addView(hero,lp())
+        heading("داشبورد آموزشی","به مسیر یادگیری خود ادامه دهید")
+        listOf("ترم‌ها و دوره‌ها" to "ترم‌ها","بانک لغات" to "لغات","آزمون و تعیین سطح" to "آزمون","پنل مدیریت" to "مدیریت").forEach{(t,d)->val c=card();label(c,t,18,ink,true);label(c,"برای مشاهده و مدیریت وارد شوید",13,Color.GRAY,false);c.setOnClickListener{tab=d;render()};body.addView(c,lp(9))}
+        label(body,"اطلاعات این نسخه روی همین دستگاه ذخیره می‌شود.",12,Color.GRAY,false)
     }
-
-    private fun showApp() {
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg); layoutDirection = View.LAYOUT_DIRECTION_RTL }
-        val scroll = ScrollView(this)
-        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 18, 20, 24) }
-        scroll.addView(body)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val nav = LinearLayout(this).apply { setBackgroundColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(4, 8, 4, 8) }
-        listOf("خانه", "ترم‌ها", "لغات", "مدیریت").forEach { name ->
-            val b = Button(this).apply { text = name; textSize = 12f; isAllCaps = false; setTextColor(if (tab == name) navy else Color.DKGRAY); setOnClickListener { tab = name; render() } }
-            nav.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
-        }
-        root.addView(nav)
-        setContentView(root)
-        render()
+    private fun admin(){
+        heading("پنل مدیریت","ساخت و ویرایش محتوای آموزشی")
+        label(body,"محتوا را از همین برنامه بسازید. برای انتشار هم‌زمان روی گوشی همه دانش‌آموزان، اتصال امن سرور و ورود مدیر لازم است.",13,Color.DKGRAY,false)
+        listOf("مدیریت ترم‌ها" to terms,"مدیریت درس‌ها" to lessons,"مدیریت واژگان" to words,"سازنده آزمون و تعیین سطح" to questions,"منابع و پیوست‌ها" to materials).forEach{(name,list)->val c=card();label(c,name,17,ink,true);c.addView(Button(this).apply{text="افزودن مورد";isAllCaps=false;setOnClickListener{add(list,name)}});c.addView(Button(this).apply{text="مشاهده و ویرایش";isAllCaps=false;setOnClickListener{tab=when(list){terms->"ترم‌ها";words->"لغات";questions->"آزمون";else->"مدیریت"};if(list===lessons)showList(list,name) else render()}});body.addView(c,lp(9))}
     }
-
-    private fun render() {
-        body.removeAllViews()
-        when (tab) {
-            "ترم‌ها" -> { heading("ترم‌های آموزشی", "ترم‌ها و مسیر یادگیری زبان انگلیسی"); addItems(terms, "ترم", "ترم جدید") }
-            "لغات" -> { heading("بانک واژگان", "لغات انگلیسی همراه معنی فارسی"); addItems(words, "واژه", "افزودن لغت") }
-            "مدیریت" -> admin()
-            else -> home()
-        }
+    private fun manage(list:MutableList<String>,kind:String){body.addView(Button(this).apply{text="＋ افزودن $kind";isAllCaps=false;setOnClickListener{add(list,kind)}},lp(8));showList(list,kind)}
+    private fun showList(list:MutableList<String>,kind:String){list.toList().forEach{v->val c=card();label(c,v,15,ink,true);val row=LinearLayout(this).apply{gravity=Gravity.END};row.addView(Button(this).apply{text="ویرایش";isAllCaps=false;setOnClickListener{edit(list,kind,v)}});row.addView(Button(this).apply{text="حذف";isAllCaps=false;setOnClickListener{list.remove(v);save();render()}});c.addView(row);body.addView(c,lp(7))}}
+    private fun add(list:MutableList<String>,kind:String)=edit(list,kind,null)
+    private fun edit(list:MutableList<String>,kind:String,old:String?){
+        val box=LinearLayout(this).apply{orientation=1;setPadding(8,4,8,4)}
+        val input=EditText(this).apply{setText(old?:"");hint=when(kind){ "لغت"->"English | معنی فارسی | تلفظ";"سازنده آزمون و تعیین سطح"->"سؤال | گزینه۱ | گزینه۲ | گزینه۳ | گزینه۴ | شماره پاسخ درست (۱ تا ۴)";else->"عنوان یا متن را وارد کنید"};minLines=2}
+        box.addView(input)
+        AlertDialog.Builder(this).setTitle(if(old==null)"افزودن $kind" else "ویرایش $kind").setView(box)
+            .setPositiveButton("ذخیره"){_,_->val v=input.text.toString().trim();if(v.isNotEmpty()){if(old!=null)list.remove(old);list.add(v);save();render()}}
+            .setNegativeButton("انصراف",null).show()
     }
-
-    private fun home() {
-        val hero = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 26, 22, 26); background = rounded(navy, 24) }
-        label(hero, "OSTAD MORADI ACADEMY", 12, gold, true)
-        label(hero, "یادگیری انگلیسی، قدم‌به‌قدم", 23, Color.WHITE, true)
-        label(hero, "مسیر یادگیری خود را از همین‌جا شروع کنید.", 14, Color.WHITE, false)
-        body.addView(hero, lp())
-        heading("دسترسی سریع", "همه ابزارهای یادگیری در یک جا")
-        listOf("ترم‌ها و دوره‌ها" to "مشاهده درس‌ها و مسیر آموزشی", "بانک لغات" to "مرور واژگان انگلیسی", "تعیین سطح" to "آمادگی برای سنجش دانش زبان", "مدیریت محتوا" to "ساخت ترم، درس و محتوای آموزشی").forEachIndexed { i, pair ->
-            val card = card()
-            label(card, pair.first, 17, ink, true); label(card, pair.second, 13, Color.DKGRAY, false)
-            card.setOnClickListener { tab = when(i){0->"ترم‌ها";1->"لغات";else->"مدیریت"}; render() }
-            body.addView(card, lp(10))
-        }
-        label(body, "نسخه اولیه: اطلاعاتی که در این برنامه می‌سازید فعلاً روی همین گوشی ذخیره می‌شود.", 12, Color.GRAY, false)
+    private fun quiz(){
+        heading("آزمون و تعیین سطح","آزمون بر اساس سؤالاتی که مدیر ثبت کرده است")
+        if(questions.isEmpty()){label(body,"هنوز سؤالی ثبت نشده است. از پنل مدیریت سؤال اضافه کنید.",14,Color.GRAY,false);return}
+        val start=Button(this).apply{text="شروع آزمون";isAllCaps=false;setOnClickListener{runQuiz(0,0)}};body.addView(start,lp())
+        label(body,"مدیر می‌تواند سؤال‌ها را با چهار گزینه و شماره پاسخ صحیح ثبت کند.",12,Color.GRAY,false)
     }
-
-    private fun admin() {
-        heading("پنل مدیریت محتوا", "ابزار ساخت و ویرایش محتوای آموزشی")
-        label(body, "در این نسخه، مدیریت محلی محتوا فعال است. برای انتشار همگام‌شده بین همه دانش‌آموزان، اتصال امن به سرور لازم است.", 13, Color.DKGRAY, false)
-        listOf("مدیریت ترم‌ها" to "ترم", "مدیریت لغات" to "واژه", "مدیریت درس‌ها" to "درس").forEach { pair ->
-            val c = card()
-            label(c, pair.first, 17, ink, true)
-            val btn = Button(this).apply { text = "افزودن / مدیریت"; isAllCaps = false; setOnClickListener {
-                when(pair.second) { "ترم" -> { tab="ترم‌ها"; render() }; "واژه" -> { tab="لغات"; render() }; else -> addDialog(lessons, "درس جدید") }
-            } }
-            c.addView(btn); body.addView(c, lp(10))
-        }
-        val test = card()
-        label(test, "تعیین سطح", 17, ink, true)
-        label(test, "در این نسخه بخش تعیین سطح نمایشی است؛ سازنده آزمون و نمره‌دهی آنلاین هنوز متصل نشده است.", 13, Color.DKGRAY, false)
-        body.addView(test, lp(10))
+    private fun runQuiz(index:Int,score:Int){
+        if(index>=questions.size){AlertDialog.Builder(this).setTitle("نتیجه آزمون").setMessage("پاسخ صحیح: $score از ${questions.size}\nاین نتیجه صرفاً تمرینی است و سطح‌بندی استاندارد CEFR نیست.").setPositiveButton("باشه",null).show();return}
+        val p=questions[index].split("|").map{it.trim()}
+        if(p.size<6){AlertDialog.Builder(this).setMessage("ساختار سؤال نامعتبر است. سؤال را در پنل مدیریت اصلاح کنید.").setPositiveButton("باشه",null).show();return}
+        val options=p.slice(1..4);var selected=-1
+        val rg=RadioGroup(this).apply{orientation=1};options.forEachIndexed{i,s->rg.addView(RadioButton(this).apply{text=s;id=i})}
+        val box=LinearLayout(this).apply{orientation=1;setPadding(12,8,12,8)};box.addView(TextView(this).apply{text="${index+1}. ${p[0]}";textSize=18f;setTextColor(ink)});box.addView(rg)
+        rg.setOnCheckedChangeListener{_,id->selected=id}
+        AlertDialog.Builder(this).setTitle("آزمون تعیین سطح").setView(box).setCancelable(false).setPositiveButton(if(index==questions.lastIndex)"پایان" else "سؤال بعد"){_,_->runQuiz(index+1,score+if(selected==p[5].toIntOrNull()?.minus(1))1 else 0)}.show()
     }
-
-    private fun addItems(items: MutableList<String>, kind: String, buttonText: String) {
-        val add = Button(this).apply { text = buttonText; isAllCaps = false; setOnClickListener { addDialog(items, "$kind جدید") } }
-        body.addView(add, lp(8))
-        items.forEach { value ->
-            val c = card()
-            label(c, value, 16, ink, true)
-            val row = LinearLayout(this).apply { gravity = Gravity.END }
-            val edit = Button(this).apply { text = "ویرایش"; isAllCaps = false; setOnClickListener { addDialog(items, "ویرایش $kind", value) } }
-            val del = Button(this).apply { text = "حذف"; isAllCaps = false; setOnClickListener { items.remove(value); saveContent(); render() } }
-            row.addView(edit); row.addView(del); c.addView(row); body.addView(c, lp(8))
-        }
-    }
-
-    private fun addDialog(items: MutableList<String>, title: String, old: String = "") {
-        val input = EditText(this).apply { setText(old); hint = "عنوان یا محتوای موردنظر را وارد کنید"; textDirection = View.TEXT_DIRECTION_FIRST_STRONG_RTL }
-        AlertDialog.Builder(this).setTitle(title).setView(input)
-            .setPositiveButton("ذخیره") { _, _ ->
-                val v = input.text.toString().trim()
-                if (v.isNotEmpty()) { if (old.isNotEmpty()) items.remove(old); items.add(v); saveContent(); render() }
-            }.setNegativeButton("انصراف", null).show()
-    }
-
-    private fun heading(title: String, sub: String) {
-        label(body, title, 24, navy, true); label(body, sub, 13, Color.GRAY, false)
-    }
-    private fun card() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 14, 16, 14); background = rounded(Color.WHITE, 18) }
-    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = radius * resources.displayMetrics.density }
-    private fun lp(top: Int = 14) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (top * resources.displayMetrics.density).toInt() }
-    private fun label(parent: LinearLayout, text: String, size: Int, color: Int, bold: Boolean) {
-        parent.addView(TextView(this).apply { this.text = text; textSize = size.toFloat(); setTextColor(color); if (bold) setTypeface(null, Typeface.BOLD); gravity = Gravity.RIGHT; setPadding(0, 4, 0, 5) })
-    }
+    private fun heading(t:String,s:String){label(body,t,24,navy,true);label(body,s,13,Color.GRAY,false)}
+    private fun card()=LinearLayout(this).apply{orientation=1;setPadding(15,13,15,13);background=rounded(Color.WHITE,18)}
+    private fun rounded(c:Int,r:Int)=GradientDrawable().apply{setColor(c);cornerRadius=r*resources.displayMetrics.density}
+    private fun lp(top:Int=13)=LinearLayout.LayoutParams(-1,-2).apply{topMargin=(top*resources.displayMetrics.density).toInt()}
+    private fun label(parent:LinearLayout,t:String,size:Int,color:Int,bold:Boolean){parent.addView(TextView(this).apply{text=t;textSize=size.toFloat();setTextColor(color);if(bold)setTypeface(null,Typeface.BOLD);gravity=Gravity.RIGHT;setPadding(0,4,0,5)})}
 }
