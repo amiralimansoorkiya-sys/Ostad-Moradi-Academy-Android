@@ -128,6 +128,7 @@ class MainActivity : Activity() {
                 save();if(tab!="مدیریت")render()
             }
         } catch(_:Exception) { }
+        }
     }
     override fun onDestroy(){io.shutdown();super.onDestroy()}
 
