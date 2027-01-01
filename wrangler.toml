@@ -1,0 +1,8 @@
+name = "ostad-moradi-mobile-api"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ostad-moradi-mobile-db"
+database_id = "f65c0b63-79cb-4e92-aba0-6e077eb9637f"
