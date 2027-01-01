@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val navy=Color.rgb(16,42,86); private val gold=Color.rgb(215,185,90)
@@ -16,10 +17,13 @@ class MainActivity : Activity() {
     private lateinit var body:LinearLayout
     private var tab="خانه"
     private val prefs by lazy { getSharedPreferences("academy_content",MODE_PRIVATE) }
+    private val io = Executors.newSingleThreadExecutor()
+    private val apiBase get() = prefs.getString("api_base", "") ?: ""
+    private val adminToken get() = prefs.getString("admin_token", "") ?: ""
     private val terms=mutableListOf<String>(); private val lessons=mutableListOf<String>()
     private val words=mutableListOf<String>(); private val questions=mutableListOf<String>()
     private val materials=mutableListOf<String>()
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);load();build()}
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);load();build();syncPublicContent()}
     private fun load(){
         terms.addAll(prefs.getStringSet("terms",setOf("ترم مقدماتی","ترم پایه","ترم متوسط"))?:emptySet())
         lessons.addAll(prefs.getStringSet("lessons",setOf("الفبا و تلفظ","معرفی خود","افعال to be"))?:emptySet())
@@ -48,10 +52,13 @@ class MainActivity : Activity() {
         label(hero,"OSTAD MORADI ACADEMY",12,gold,true);label(hero,"آموزش حرفه‌ای زبان انگلیسی",23,Color.WHITE,true);label(hero,"از اولین کلمه تا مکالمه روان",14,Color.WHITE,false);body.addView(hero,lp())
         heading("داشبورد آموزشی","به مسیر یادگیری خود ادامه دهید")
         listOf("ترم‌ها و دوره‌ها" to "ترم‌ها","بانک لغات" to "لغات","آزمون و تعیین سطح" to "آزمون","پنل مدیریت" to "مدیریت").forEach{(t,d)->val c=card();label(c,t,18,ink,true);label(c,"برای مشاهده و مدیریت وارد شوید",13,Color.GRAY,false);c.setOnClickListener{tab=d;render()};body.addView(c,lp(9))}
-        label(body,"اطلاعات این نسخه روی همین دستگاه ذخیره می‌شود.",12,Color.GRAY,false)
+        label(body,if(apiBase.isBlank()) "سرور هنوز تنظیم نشده؛ داده‌ها فعلاً روی همین دستگاه هستند." else "نشانی سرور: $apiBase",12,Color.GRAY,false)
     }
     private fun admin(){
         heading("پنل مدیریت","ساخت و ویرایش محتوای آموزشی")
+        body.addView(Button(this).apply{text="تنظیم نشانی سرور";isAllCaps=false;setOnClickListener{serverSettings()}},lp(6))
+        body.addView(Button(this).apply{text=if(adminToken.isBlank()) "ورود مدیر سرور" else "خروج از حساب مدیر";isAllCaps=false;setOnClickListener{if(adminToken.isBlank()) adminLogin() else {prefs.edit().remove("admin_token").apply();render()}}},lp(6))
+        body.addView(Button(this).apply{text="همگام‌سازی با سرور";isAllCaps=false;setOnClickListener{syncNow()}},lp(6))
         label(body,"محتوا را از همین برنامه بسازید. برای انتشار هم‌زمان روی گوشی همه دانش‌آموزان، اتصال امن سرور و ورود مدیر لازم است.",13,Color.DKGRAY,false)
         listOf("مدیریت ترم‌ها" to terms,"مدیریت درس‌ها" to lessons,"مدیریت واژگان" to words,"سازنده آزمون و تعیین سطح" to questions,"منابع و پیوست‌ها" to materials).forEach{(name,list)->val c=card();label(c,name,17,ink,true);c.addView(Button(this).apply{text="افزودن مورد";isAllCaps=false;setOnClickListener{add(list,name)}});c.addView(Button(this).apply{text="مشاهده و ویرایش";isAllCaps=false;setOnClickListener{tab=when(list){terms->"ترم‌ها";words->"لغات";questions->"آزمون";else->"مدیریت"};if(list===lessons)showList(list,name) else render()}});body.addView(c,lp(9))}
     }
@@ -82,6 +89,48 @@ class MainActivity : Activity() {
         rg.setOnCheckedChangeListener{_,id->selected=id}
         AlertDialog.Builder(this).setTitle("آزمون تعیین سطح").setView(box).setCancelable(false).setPositiveButton(if(index==questions.lastIndex)"پایان" else "سؤال بعد"){_,_->runQuiz(index+1,score+if(selected==p[5].toIntOrNull()?.minus(1))1 else 0)}.show()
     }
+
+    private fun serverSettings(){
+        val input=EditText(this).apply{setText(apiBase);hint="https://your-worker.workers.dev";inputType=android.text.InputType.TYPE_TEXT_VARIATION_URI}
+        AlertDialog.Builder(this).setTitle("تنظیم سرور مستقل آکادمی").setMessage("نشانی Worker را پس از انتشار وارد کنید.")
+            .setView(input).setPositiveButton("ذخیره"){_,_->prefs.edit().putString("api_base",input.text.toString().trim().trimEnd('/')).apply();render()}
+            .setNegativeButton("انصراف",null).show()
+    }
+    private fun adminLogin(){
+        if(apiBase.isBlank()){serverSettings();return}
+        val box=LinearLayout(this).apply{orientation=1;setPadding(8,4,8,4)}
+        val user=EditText(this).apply{hint="نام کاربری"}
+        val pass=EditText(this).apply{hint="رمز عبور";inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD}
+        box.addView(user);box.addView(pass)
+        AlertDialog.Builder(this).setTitle("ورود مدیر").setView(box).setPositiveButton("ورود"){_,_->
+            io.execute { try { val token=AcademyApi.login(apiBase,user.text.toString(),pass.text.toString());prefs.edit().putString("admin_token",token).apply();runOnUiThread{Toast.makeText(this,"ورود مدیر موفق بود",Toast.LENGTH_LONG).show();render()} }
+                catch(e:Exception){runOnUiThread{Toast.makeText(this,e.message ?: "ورود ناموفق",Toast.LENGTH_LONG).show()}} }
+        }.setNegativeButton("انصراف",null).show()
+    }
+    private fun syncNow(){
+        if(apiBase.isBlank()){serverSettings();return}
+        if(adminToken.isBlank()){adminLogin();return}
+        io.execute { try {
+            AcademyApi.saveContent(apiBase,adminToken,terms,lessons,words,questions,materials)
+            runOnUiThread{Toast.makeText(this,"محتوا با سرور همگام شد",Toast.LENGTH_LONG).show()}
+        } catch(e:Exception){runOnUiThread{Toast.makeText(this,e.message ?: "همگام‌سازی ناموفق",Toast.LENGTH_LONG).show()}} }
+    }
+    private fun syncPublicContent(){
+        if(apiBase.isBlank()) return
+        io.execute { try {
+            val data=AcademyApi.loadPublished(apiBase)
+            runOnUiThread {
+                terms.clear();terms.addAll(AcademyApi.values(data,"terms"))
+                lessons.clear();lessons.addAll(AcademyApi.values(data,"lessons"))
+                words.clear();words.addAll(AcademyApi.values(data,"words"))
+                questions.clear();questions.addAll(AcademyApi.values(data,"questions"))
+                materials.clear();materials.addAll(AcademyApi.values(data,"materials"))
+                save();if(tab!="مدیریت")render()
+            }
+        } catch(_:Exception) { }
+    }
+    override fun onDestroy(){io.shutdown();super.onDestroy()}
+
     private fun heading(t:String,s:String){label(body,t,24,navy,true);label(body,s,13,Color.GRAY,false)}
     private fun card()=LinearLayout(this).apply{orientation=1;setPadding(15,13,15,13);background=rounded(Color.WHITE,18)}
     private fun rounded(c:Int,r:Int)=GradientDrawable().apply{setColor(c);cornerRadius=r*resources.displayMetrics.density}
